@@ -1,0 +1,325 @@
+/* ===== CRONOGRAMA - MELHORIAS MOBILE ===== */
+.crono-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch; /* scroll suave no iOS */
+  touch-action: pan-x; /* permite arraste horizontal */
+  cursor: grab;
+  border-radius: var(--radius);
+  margin-top: 16px;
+  border: 1px solid var(--card-border);
+  background: white;
+  box-shadow: var(--shadow);
+  max-height: 78vh;
+}
+
+/* Garante que a tabela não seja maior que o container */
+.crono-table {
+  min-width: 100%;
+  width: max-content;
+  font-size: 0.7rem; /* menor para caber melhor */
+}
+
+/* Ajusta padding e tamanho das células */
+.crono-table th,
+.crono-table td {
+  padding: 6px 3px;
+  min-width: 32px;
+  font-size: 0.7rem;
+}
+
+/* Primeira coluna (nome) fixa? Talvez não, mas pode ter fundo fixo */
+.crono-table td:first-child {
+  min-width: 140px; /* um pouco menor */
+  font-size: 0.75rem;
+}
+.crono-container:active {
+  cursor: grabbing;
+}
+.crono-cell {
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 4px 2px;
+  font-weight: 600;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  font-size: 0.82rem;
+}
+.crono-cell:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+  z-index: 2;
+}
+.crono-cell.P1 {
+  background: #ef4444;
+  color: white;
+}
+.crono-cell.P2 {
+  background: #f97316;
+  color: white;
+}
+.crono-cell.PK {
+  background: #ddbb55;
+  color: white;
+}
+.crono-cell.FC {
+  background: #3d3d3d;
+  color: white;
+}
+.crono-cell.substituto {
+  background: #eab308 !important;
+  color: #1e293b;
+  font-style: italic;
+}
+.crono-cell.Folga {
+  background: #64748b;
+  color: white;
+}
+.crono-cell.Férias {
+  background: #8b5cf6;
+  color: white;
+}
+.crono-cell.supervisor {
+  background: #33a145;
+  color: white;
+}
+td.feriado {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+  font-style: italic;
+}
+/* Cabeçalho das colunas - apenas números */
+th.sabado {
+  background: #fee2e2; /* vermelho claro só no número */
+}
+th.domingo {
+  background: #ffedd5; /* laranja claro só no número */
+}
+th.dia-atual {
+  background: #60a5fa !important; /* azul mais forte, mas sem borda */
+  color: #1e3a8a !important;
+  font-weight: 700;
+}
+
+/* Dia atual – apenas fundo azul, sem borda grossa */
+td.dia-atual-celula {
+  background: #bfdbfe !important; /* azul claro mais intenso */
+  /* sem borda, sem box-shadow */
+}
+
+/* Feriado – mantém o amarelo */
+td.feriado {
+  background: #fef3c7 !important;
+  color: #92400e;
+  font-weight: 700;
+  font-style: italic;
+}
+
+/* ===== DESTAQUE DA LINHA SELECIONADA ===== */
+.crono-table tr.highlight td {
+  background: #bfdbfe !important; /* azul claro */
+  border-top: 2px solid #2563eb;
+  border-bottom: 2px solid #2563eb;
+}
+.crono-table tr.highlight td:first-child {
+  border-left: 2px solid #2563eb;
+}
+.crono-table tr.highlight td:last-child {
+  border-right: 2px solid #2563eb;
+}
+/* Para células que são feriado, mantêm contraste */
+.crono-table tr.highlight td.feriado {
+  background: #fde68a !important; /* amarelo mais intenso */
+  border-top: 2px solid #2563eb;
+  border-bottom: 2px solid #2563eb;
+}
+/* Para células que são sábado/domingo, mantêm a cor base mas com destaque */
+.crono-table tr.highlight td.sabado {
+  background: #fecaca !important; /* vermelho mais claro */
+}
+.crono-table tr.highlight td.domingo {
+  background: #fed7aa !important; /* laranja mais claro */
+}
+/* Preserva a cor dos plantões mesmo com destaque */
+.crono-table tr.highlight td .crono-cell.P1 {
+  background: #ef4444 !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.P2 {
+  background: #f97316 !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.supervisor {
+  background: #6366f1 !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.Folga {
+  background: #64748b !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.Férias {
+  background: #8b5cf6 !important;
+  color: white;
+}
+/* ===== CRONOGRAMA: cliques nas células liberados (admin)
+   O bloqueio de interação fica apenas na página pública (index-publico.html) ===== */
+#cronoContainer {
+  pointer-events: auto !important;
+  user-select: none;
+}
+#cronoContainer .crono-cell {
+  pointer-events: auto !important; /* libera o onclick de editarCelula / remover ausência */
+  cursor: pointer;
+}
+#cronoContainer td {
+  pointer-events: auto !important;
+}
+/* Destaque da linha */
+.crono-table tr.highlight td {
+  background: #bfdbfe !important;
+  border-top: 2px solid #2563eb;
+  border-bottom: 2px solid #2563eb;
+}
+.crono-table tr.highlight td:first-child {
+  border-left: 2px solid #2563eb;
+}
+.crono-table tr.highlight td:last-child {
+  border-right: 2px solid #2563eb;
+}
+/* Preserva cores de feriados e plantões dentro da linha destacada */
+.crono-table tr.highlight td.feriado {
+  background: #fde68a !important;
+}
+.crono-table tr.highlight td .crono-cell.P1 {
+  background: #ef4444 !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.P2 {
+  background: #f97316 !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.supervisor {
+  background: #6366f1 !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.Folga {
+  background: #64748b !important;
+  color: white;
+}
+.crono-table tr.highlight td .crono-cell.Férias {
+  background: #8b5cf6 !important;
+  color: white;
+}
+/* ===== Ajustes para celular ===== */
+@media (max-width: 768px) {
+  /* Torna o container mais fácil de rolar */
+  .crono-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; /* rolagem suave no iOS */
+    touch-action: pan-x; /* prioriza rolagem horizontal */
+    margin: 0 -12px; /* compensa padding do card */
+    padding: 0 12px;
+    max-height: 70vh;
+  }
+
+  /* Aumenta tamanho da fonte e células */
+  .crono-table {
+    font-size: 0.7rem; /* um pouco menor, mas legível */
+  }
+  .crono-table th,
+  .crono-table td {
+    padding: 10px 4px;
+    min-width: 38px;
+  }
+  .crono-table td:first-child {
+    min-width: 130px;
+    font-size: 0.75rem;
+    padding-left: 8px;
+  }
+  .crono-table td:first-child small {
+    font-size: 0.6rem;
+  }
+
+  /* Células do cronograma maiores e com toque mais fácil */
+  .crono-cell {
+    padding: 6px 2px;
+    min-height: 32px;
+    font-size: 0.7rem;
+    border-radius: 8px;
+  }
+
+  /* Cabeçalho fixo horizontal: a primeira coluna fica visível */
+  .crono-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    background: #f8fafc;
+    box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08);
+    border-right: 2px solid #e2e8f0;
+  }
+
+  /* Destaque da linha selecionada mais visível */
+  .crono-table tr.highlight td {
+    background: #bfdbfe !important;
+    border-top: 3px solid #2563eb !important;
+    border-bottom: 3px solid #2563eb !important;
+  }
+  .crono-table tr.highlight td:first-child {
+    border-left: 3px solid #2563eb !important;
+    background: #93c5fd !important;
+    font-weight: 700;
+  }
+
+  /* Ajuste dos botões de navegação */
+  .btn-outline {
+    padding: 12px 16px;
+    font-size: 1.2rem;
+    min-width: 48px;
+  }
+  #cronoMes {
+    font-size: 1rem;
+    padding: 12px 10px;
+    min-width: 150px;
+  }
+
+  /* Legenda compacta em mobile */
+  .card > div:first-child + div {
+    gap: 8px !important;
+    justify-content: center;
+  }
+  .card > div:first-child + div > div {
+    padding: 4px 10px !important;
+    font-size: 0.7rem !important;
+  }
+  .card > div:first-child + div > div span {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  /* Ajuste do título */
+  .section#section-cronograma .card h3 {
+    font-size: 1.1rem;
+  }
+}
+
+/* Para tablets e telas médias (entre 769px e 1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .crono-table {
+    font-size: 0.8rem;
+  }
+  .crono-table td:first-child {
+    min-width: 160px;
+  }
+  .crono-cell {
+    padding: 8px 4px;
+    min-height: 36px;
+  }
+}
+@media (max-width: 480px) {
+  .card > div:first-child + div > div:nth-child(n + 5) {
+    display: none; /* esconde os últimos itens (ex: Férias) */
+  }
+}

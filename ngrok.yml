@@ -1,0 +1,7 @@
+authtoken: 3FgLPh5mCavoW580rhJrvTmrqAA_6gA8aDs9k4Nf83rp1KM4m   # ← Troque pelo seu token
+
+tunnels:
+  cet:
+    addr: 5000
+    proto: http
+    domain: felt-tip-iphone-outbound.ngrok-free.dev

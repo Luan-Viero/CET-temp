@@ -1,0 +1,74 @@
+.tab-escalas-btn { padding:10px 20px; border:none; background:#f1f5f9; border-radius:8px 8px 0 0; cursor:pointer; font-weight:600; color:#64748b; margin-bottom:-2px; }
+.tab-escalas-btn.active { background:#fff; color:#3b82f6; border:2px solid #e2e8f0; border-bottom:2px solid #fff; }
+.tipo-p1 { color:#ef4444; font-weight:700; background:#fef2f2; padding:4px 10px; border-radius:6px; display:inline-block; }
+.tipo-p2 { color:#f59e0b; font-weight:700; background:#fffbeb; padding:4px 10px; border-radius:6px; }
+.tipo-pk { color:#ddbb55; font-weight:700; background:#fffbeb; padding:4px 10px; border-radius:6px; }
+.tipo-fc { color:#3d3d3d; font-weight:700; background:#b8b8b8; padding:4px 10px; border-radius:6px; }
+.supervisor-nome { color:#4f46e5; font-weight:600; cursor:pointer; }
+.supervisor-nome:hover { text-decoration:underline; }
+th.dia-atual { background:#dbeafe !important; color:#1e40af !important; }
+.dia-atual-celula { background:#f0f9ff !important; font-weight:600; }
+.paginacao-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 24px;
+}
+
+.paginacao-wrapper {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    background: #fff;
+    padding: 8px 16px;
+    border-radius: 40px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    border: 1px solid #e2e8f0;
+}
+
+.btn-pagina {
+    background: #f1f5f9;
+    border: none;
+    border-radius: 32px;
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #334155;
+    transition: all 0.2s ease;
+    font-size: 1rem;
+}
+
+.btn-pagina:hover:not(:disabled) {
+    background: #3b82f6;
+    color: white;
+}
+
+.btn-pagina:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.pagina-info {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #1e293b;
+    margin: 0 12px;
+}
+.btn-pag {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-pag:hover:not(:disabled) {
+    background: #e2e8f0;
+    transform: scale(1.02);
+}
+.btn-pag:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

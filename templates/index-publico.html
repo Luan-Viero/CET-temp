@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CET — Painel Público</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cronograma.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>window.CET_PUBLICO = true;</script>
+    <style>
+        /* ===== SOMENTE LEITURA: células sem efeito de clique/edição ===== */
+        #cronoContainer .crono-cell { cursor: default; }
+        #cronoContainer .crono-cell:hover { transform: none; box-shadow: none; }
+        #cronoContainer .crono-cell[data-info] { cursor: pointer; }
+        #cronoInfo {
+            display: none;
+            position: sticky;
+            top: 8px;
+            z-index: 20;
+            margin: 0 0 12px;
+            padding: 10px 14px;
+            background: #1e293b;
+            color: #fff;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,.2);
+        }
+        /* Celular: rolagem do cronograma livre nos dois sentidos + coluna de nomes fixa */
+        @media (max-width: 768px) {
+            #cronoContainer { touch-action: pan-x pan-y !important; cursor: default; }
+            .crono-table th:first-child { position: sticky; left: 0; z-index: 6; background: #f1f5f9; }
+        }
+
+        /* ===== OCULTA SEÇÕES E ITENS NÃO PERMITIDOS ===== */
+        .sidebar-nav a[data-section="supervisores"],
+        .sidebar-nav a[data-section="equipes"],
+        .sidebar-nav a[data-section="tecnicos"],
+        .sidebar-nav a[data-section="escalas"],
+        .sidebar-nav a[data-section="calendario"],
+        .sidebar-nav a[data-section="trocas"] {
+            display: none !important;
+        }
+        #section-calendario, #section-escalas, #section-supervisores,
+        #section-equipes, #section-tecnicos, #section-trocas {
+            display: none !important;
+        }
+
+        /* ===== OCULTA BOTÕES DE AÇÃO (exceto navegação e hambúrguer) ===== */
+        button:not(.btn-outline):not(#menuToggle),
+        .btn:not(.btn-outline) {
+            display: none !important;
+        }
+        .section#section-dashboard .btn-primary {
+            display: none !important;
+        }
+
+        /* ===== REMOVE ÁREA DE ALERTAS ===== */
+        #listaAlertas, .card:has(#listaAlertas) {
+            display: none !important;
+        }
+
+        /* ===== BLOQUEIA CLIQUE NAS CÉLULAS DO CRONOGRAMA ===== */
+        #cronoContainer {
+            pointer-events: none;
+            user-select: none;
+        }
+        /* Permite apenas os botões de navegação (estão fora do container) */
+        .crono-container .btn-outline {
+            pointer-events: auto !important;
+        }
+
+        /* ===== CORREÇÃO 1: DESTAQUE DA COLUNA ATUAL ===== */
+        .crono-table th.dia-atual {
+            background: #3b82f6 !important;
+            color: white !important;
+            font-weight: 700;
+        }
+        .crono-table td.dia-atual-celula {
+            background: #dbeafe !important;
+            border-left: 2px solid #3b82f6;
+            border-right: 2px solid #3b82f6;
+        }
+        /* Caso a célula também seja feriado, mantém o destaque */
+        .crono-table td.dia-atual-celula.feriado {
+            background: #fef3c7 !important;
+            border-left: 2px solid #3b82f6;
+            border-right: 2px solid #3b82f6;
+        }
+
+        /* ===== CORREÇÃO 2: CORES DOS P1/P2 NO CARD "PRÓXIMOS PLANTÕES" ===== */
+        .plantao-badge-p1 {
+            display: inline-block;
+            background: #ef4444 !important;
+            color: #fff !important;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-left: 4px;
+        }
+        .plantao-badge-p2 {
+            display: inline-block;
+            background: #f97316 !important;
+            color: #fff !important;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-left: 4px;
+        }
+
+        /* ===== MENU HAMBÚRGUER E OVERLAY (já vêm do mobile.css, mas reforço) ===== */
+        #sidebarOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 250;
+        }
+        .sidebar.open ~ #sidebarOverlay {
+            display: block;
+        }
+        #menuToggle {
+            z-index: 300;
+        }
+        @media (max-width: 768px) {
+            .main {
+                margin-left: 0 !important;
+                padding-top: 70px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Botão hambúrguer -->
+<div id="menuToggle" onclick="toggleSidebar()">
+    <i class="fas fa-bars"></i>
+</div>
+
+<!-- Overlay -->
+<div id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-calendar-check"></i></div>
+        <div><h1>C.E.T</h1><span>Central de Escala de Trabalho</span></div>
+    </div>
+    <nav class="sidebar-nav">
+        <a data-section="dashboard" class="active" onclick="navegar('dashboard')"><i class="fas fa-th-large"></i> Dashboard</a>
+        <a data-section="cronograma" onclick="navegar('cronograma')"><i class="fas fa-table"></i> Cronograma</a>
+    </nav>
+</aside>
+
+<main class="main" id="mainContent">
+
+    <!-- DASHBOARD -->
+    <section class="section active" id="section-dashboard">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+            <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+        </div>
+
+        <div class="stat-grid" id="statGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:20px; margin-bottom:30px;"></div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(480px, 1fr)); gap:24px;">
+            <!-- PLANTÕES DE HOJE -->
+            <div class="card">
+                <h3><i class="fas fa-calendar-day"></i> Plantões de Hoje</h3>
+                <div id="plantaoHojeContainer" style="margin-top:16px;"></div>
+            </div>
+
+            <!-- TÉCNICOS DISPONÍVEIS AGORA -->
+            <div class="card">
+                <h3><i class="fas fa-clock"></i> Técnicos Disponíveis Agora 
+                    <span id="horaAtual" style="float:right; font-size:1rem; color:#64748b;"></span>
+                </h3>
+                <div id="equipesAgora" style="margin-top:16px;"></div>
+            </div>
+
+            <!-- PRÓXIMOS PLANTÕES -->
+            <div class="card">
+                <h3><i class="fas fa-arrow-right"></i> Próximos Plantões</h3>
+                <div id="proximosPlantoes" style="margin-top:16px;"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CRONOGRAMA MENSAL -->
+    <section class="section" id="section-cronograma">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:16px;">
+                <h3><i class="fas fa-table"></i> Cronograma Mensal</h3>
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <button class="btn btn-outline" onclick="mudarMes(-1)" title="Mês anterior">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <input type="month" id="cronoMes" 
+                           onchange="renderCronograma()" 
+                           style="padding:11px 16px; border:2px solid #cbd5e1; border-radius:10px; font-size:1.05rem; font-weight:600; background:#fff; min-width:180px; text-align:center;">
+                    <button class="btn btn-outline" onclick="mudarMes(1)" title="Próximo mês">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Legenda -->
+            <div style="margin-bottom:24px;">
+                <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#ef4444; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">P1</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#f97316; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">P2</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#ddbb55; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">Pênalti</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#3d3d3d; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">Folga Compensatória</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#33a145; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">Supervisor</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#64748b; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">Folga</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 14px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <span style="display:inline-block; width:22px; height:22px; background:#8b5cf6; border-radius:6px;"></span>
+                        <strong style="font-size:0.9rem;">Férias</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div id="cronoInfo"></div>
+            <div id="cronoContainer" class="crono-container"></div>
+        </div>
+    </section>
+
+</main>
+<script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+<script src="{{ url_for('static', filename='js/api.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/cronograma.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+<script>
+(function() {
+    // ---- MENU HAMBÚRGUER ----
+    window.toggleSidebar = function() {
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        sidebar.classList.toggle('open');
+        overlay.style.display = sidebar.classList.contains('open') ? 'block' : 'none';
+    };
+    window.closeSidebar = function() {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').style.display = 'none';
+    };
+    window.addEventListener('resize', function() {
+        if (window.innerWidth > 768) closeSidebar();
+    });
+
+    // ---- BLOQUEIA FUNÇÕES PERIGOSAS ----
+    const noop = () => {};
+    // Trava extra: mesmo que algo chame, nada de edição no público
+    window.editarCelula = function(id, d, t, ev) { mostrarInfoCelula(ev?.target?.closest?.('.crono-cell')); };
+    const funcoesPerigosas = [
+        'salvarSupervisor', 'salvarEquipe', 'salvarTecnico', 
+        'salvarPlantao', 'salvarAusencia', 'efetuarTrocaDireta',
+        'abrirModalSupervisor', 'abrirModalEquipe', 'abrirModalTecnico',
+        'abrirModalPlantao', 'abrirModalAusencia', 'abrirModalTroca',
+        'abrirModalRelatorios', 'exportarRelatorioXLSX', 'exportarRelatorioPDF',
+        'visualizarRelatorio', 'gerarPlantoesAutomaticos', 'confirmarGeracaoAutomatica',
+        'abrirModalConfirmarGeracao', 'iniciarTrocaDoCronograma'
+    ];
+    funcoesPerigosas.forEach(fn => {
+        if (typeof window[fn] === 'function') window[fn] = noop;
+    });
+
+    // ---- RESTRINGE NAVEGAÇÃO ----
+    const originalNavegar = window.navegar;
+    if (originalNavegar) {
+        window.navegar = function(section) {
+            if (section === 'dashboard' || section === 'cronograma') {
+                originalNavegar(section);
+            } else {
+                originalNavegar('dashboard');
+            }
+        };
+    }
+
+    // ---- CORREÇÃO: COLORIR P1/P2 NO CARD "PRÓXIMOS PLANTÕES" ----
+    function colorirProximosPlantoes() {
+        const container = document.getElementById('proximosPlantoes');
+        if (!container) return;
+        const observer = new MutationObserver(() => aplicarCores());
+        observer.observe(container, { childList: true, subtree: true });
+
+        function aplicarCores() {
+            container.querySelectorAll('.plantao-item, li, div').forEach(el => {
+                const texto = el.textContent || '';
+                if (texto.includes('P1') && !el.querySelector('.plantao-badge-p1')) {
+                    el.innerHTML = el.innerHTML.replace(/P1/g, '<span class="plantao-badge-p1">P1</span>');
+                }
+                if (texto.includes('P2') && !el.querySelector('.plantao-badge-p2')) {
+                    el.innerHTML = el.innerHTML.replace(/P2/g, '<span class="plantao-badge-p2">P2</span>');
+                }
+            });
+        }
+        setTimeout(aplicarCores, 400);
+    }
+
+    // ---- DESTAQUE DE LINHA NO CRONOGRAMA ----
+    function iniciarDestaqueLinha() {
+        const container = document.getElementById('cronoContainer');
+        if (!container) {
+            console.warn('cronoContainer não encontrado');
+            return;
+        }
+        // Usa event delegation no container
+        container.addEventListener('click', function(e) {
+            // Verifica se o clique foi em uma célula ou nome
+            const td = e.target.closest('td');
+            if (!td) return;
+            const tr = td.closest('tr');
+            if (!tr) return;
+
+            // Remove destaque de todas as linhas
+            document.querySelectorAll('#cronoContainer .crono-table tr.highlight')
+                .forEach(row => row.classList.remove('highlight'));
+
+            // Adiciona destaque na linha clicada
+            tr.classList.add('highlight');
+        });
+    }
+
+    // ---- SOBRESCREVE RENDER CRONOGRAMA ----
+    const originalRenderCrono = window.renderCronograma;
+    if (originalRenderCrono) {
+        window.renderCronograma = async function() {
+            await originalRenderCrono.apply(this, arguments);
+            // Remove destaque ao recarregar
+            document.querySelectorAll('#cronoContainer .crono-table tr.highlight')
+                .forEach(row => row.classList.remove('highlight'));
+            // Reativa o listener
+            iniciarDestaqueLinha();
+        };
+    }
+
+    // ---- INICIALIZAÇÃO ----
+    document.addEventListener('DOMContentLoaded', function() {
+        // Configura mês atual no input
+        const mesInput = document.getElementById('cronoMes');
+        if (mesInput) {
+            const hoje = new Date();
+            const ano = hoje.getFullYear();
+            const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+            mesInput.value = `${ano}-${mes}`;
+        }
+
+        // Renderiza cronograma e dashboard
+        if (typeof renderCronograma === 'function') {
+            setTimeout(() => {
+                renderCronograma().then(() => {
+                    iniciarDestaqueLinha();
+                }).catch(() => {
+                    // fallback: se a promise falhar, tenta depois
+                    setTimeout(iniciarDestaqueLinha, 500);
+                });
+            }, 200);
+        }
+        if (typeof carregarDashboard === 'function') {
+            carregarDashboard();
+            setTimeout(colorirProximosPlantoes, 500);
+        }
+
+        // Evento para quando o dashboard for recarregado
+        document.addEventListener('dashboardLoaded', colorirProximosPlantoes);
+
+        // Evento para navegação para a seção cronograma
+        document.addEventListener('sectionChanged', function(ev) {
+            if (ev.detail === 'cronograma') {
+                setTimeout(iniciarDestaqueLinha, 300);
+            }
+        });
+    });
+})();
+</script>
+</body>
+</html>

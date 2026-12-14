@@ -1,0 +1,171 @@
+/* ====================== DASHBOARD IMPROVEMENTS (ESCOPADO) ====================== */
+
+/* Aplica apenas dentro da seção do Dashboard */
+#section-dashboard .card {
+    transition: all 0.3s ease;
+}
+
+#section-dashboard .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 20px -5px rgb(0 0 0 / 0.08), 
+                0 4px 8px -4px rgb(0 0 0 / 0.06);
+}
+
+/* ==================== TÉCNICOS DISPONÍVEIS AGORA ==================== */
+#section-dashboard #equipesAgora {
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+
+/* Scrollbar Técnicos - só no dashboard */
+#section-dashboard #equipesAgora::-webkit-scrollbar,
+#section-dashboard #equipesAgora div[style*="overflow-y:auto"]::-webkit-scrollbar {
+    width: 6px;
+}
+
+#section-dashboard #equipesAgora::-webkit-scrollbar-track,
+#section-dashboard #equipesAgora div[style*="overflow-y:auto"]::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 20px;
+}
+
+#section-dashboard #equipesAgora::-webkit-scrollbar-thumb,
+#section-dashboard #equipesAgora div[style*="overflow-y:auto"]::-webkit-scrollbar-thumb {
+    background: #3b82f6;
+    border-radius: 20px;
+}
+
+#section-dashboard #equipesAgora::-webkit-scrollbar-thumb:hover,
+#section-dashboard #equipesAgora div[style*="overflow-y:auto"]::-webkit-scrollbar-thumb:hover {
+    background: #2563eb;
+}
+
+/* Itens dos Técnicos */
+#section-dashboard .tecnico-item {
+    padding: 16px 18px;
+    background: #f8fafc;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid #e2e8f0;
+    transition: all 0.25s ease;
+}
+
+#section-dashboard .tecnico-item:hover {
+    transform: translateX(4px);
+    background: #f0f9ff;
+    border-color: #bae6fd;
+}
+
+#section-dashboard .horario-badge {
+    background: #e0f2fe;
+    color: #0369a1;
+    padding: 6px 12px;
+    border-radius: 9999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* ==================== ALERTAS ==================== */
+#section-dashboard #listaAlertas {
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 8px;
+    text-align: left;
+}
+
+/* Scrollbar Alertas (vermelha) */
+#section-dashboard #listaAlertas::-webkit-scrollbar {
+    width: 6px;
+}
+
+#section-dashboard #listaAlertas::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 20px;
+}
+
+#section-dashboard #listaAlertas::-webkit-scrollbar-thumb {
+    background: #ef4444;
+    border-radius: 20px;
+}
+
+#section-dashboard #listaAlertas::-webkit-scrollbar-thumb:hover {
+    background: #dc2626;
+}
+
+/* Estilo dos Alertas */
+#section-dashboard #listaAlertas li {
+    margin: 12px 0;
+    padding: 16px 18px;
+    background: #fef2f2;
+    border-radius: 12px;
+    border-left: 6px solid #ef4444;
+    box-shadow: 0 4px 6px -1px rgb(239 68 68 / 0.1);
+    transition: all 0.25s ease;
+}
+
+#section-dashboard #listaAlertas li:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 15px -3px rgb(239 68 68 / 0.15);
+    background: #fee2e2;
+}
+
+/* Botão Editar */
+#section-dashboard .btn-alerta-editar {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    margin-top: 12px;
+    transition: all 0.2s ease;
+}
+
+#section-dashboard .btn-alerta-editar:hover {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+/* ==================== TÍTULOS DOS CARDS (APENAS NO DASHBOARD) ==================== */
+#section-dashboard .card h3,
+#section-dashboard .card h2 {
+    position: relative;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+}
+
+#section-dashboard .card h3:after,
+#section-dashboard .card h2:after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 50px;
+    height: 3px;
+    border-radius: 3px;
+}
+
+/* Barra azul padrão para h3 */
+#section-dashboard .card h3:after {
+    background: linear-gradient(to right, #3b82f6, #60a5fa);
+}
+
+/* Barra vermelha para Alertas (h2) */
+#section-dashboard .card h2:after {
+    width: 100%;
+    background: linear-gradient(to right, #ef4444, #f87171);
+}
+
+/* Tipografia - só no dashboard */
+#section-dashboard .card strong { 
+    color: #1e2937; 
+}
+
+#section-dashboard .card small { 
+    color: #64748b; 
+}
