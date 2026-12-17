@@ -142,7 +142,7 @@ def _trocar_supervisor(ps, data):
 
 
 def _criar_pk_e_fc(
-    d, todos_tecnicos_ativos, alertas, ultimo_pendente, data_inicio_mes
+    d, todos_tecnicos_ativos, alertas, ultimo_pendente, data_inicio_mes, feriados=None
 ):
     """
     Cria PK (sábado) + FC (segunda da mesma semana) para a semana do sábado `d`.
@@ -158,6 +158,18 @@ def _criar_pk_e_fc(
         não é criada e um alerta é emitido (ver limitação abaixo).
       - Eq 2 nunca recebe FC (consequência de ser pulada).
     """
+    existente_pk = Plantao.query.filter_by(data=d, tipo="PK").first()
+    if existente_pk:
+        fc_date = d - timedelta(days=5)
+        if feriados is not None and fc_date.isoformat() in feriados:
+            return
+        if data_inicio_mes <= fc_date and fc_date >= date.today():
+            if not Plantao.query.filter_by(data=fc_date, tipo="FC").first():
+                alertas.append(
+                    f"PK em {_format_date_br(d)} já existe, mas FC em "
+                    f"{_format_date_br(fc_date)} não. Verifique manualmente."
+                )
+        return
 
     inicio = d
     fim = d + timedelta(days=1)
@@ -180,12 +192,23 @@ def _criar_pk_e_fc(
         )
         return
 
+    domingo_anterior = d - timedelta(days=6)
+    plantao_p2 = Plantao.query.filter_by(data=domingo_anterior, tipo="P2").first()
+
+    tecnicos_reservados = None
+    if plantao_p2:
+        ids_p2 = plantao_p2.get_tecnicos_ids()
+        ids_candidatos = {t.id for t in candidatos}
+        reservados_validos = [tid for tid in ids_p2 if tid in ids_candidatos]
+        if reservados_validos:
+            tecnicos_reservados = reservados_validos
+
     escolhidos_ids, alertas_local, _ = _selecionar_tecnicos_plantao(
         d,
         "PK",
         candidatos,
         {},
-        tecnicos_reservados=None,
+        tecnicos_reservados=tecnicos_reservados,
         ultimo_pendente=ultimo_pendente,
     )
     alertas.extend(alertas_local)
@@ -207,7 +230,14 @@ def _criar_pk_e_fc(
     # --- FC (segunda da mesma semana) ---
     fc_date = d - timedelta(days=5)
     hoje_local = date.today()
-    if fc_date < data_inicio_mes:
+    
+    if feriados is not None and fc_date.isoformat() in feriados:
+        alertas.append(
+            f"Folga Compensatória do Pênalti de {_format_date_br(d)} cairia em "
+            f"{_format_date_br(fc_date)}, que é feriado (P2 já alocado). "
+            f"FC não será persistida. Equipe do PK: {sorted(set(escolhidos_ids))}."
+        )
+    elif fc_date < data_inicio_mes:
         alertas.append(
             f"Folga Compensatória do Pênalti de {_format_date_br(d)} cai em "
             f"{_format_date_br(fc_date)}, fora do mês corrente. "
@@ -221,6 +251,14 @@ def _criar_pk_e_fc(
                 f"{_format_date_br(fc_date)} (data passada) e não existe no banco. "
                 f"Não será criada retroativamente - cadastre manualmente se necessário."
             )
+        else:
+            tecnicos_fc = set(existente_fc.get_tecnicos_ids())
+            if set(escolhidos_ids) != tecnicos_fc:
+                alertas.append(
+                    f"Atenção: FC em {_format_date_br(fc_date)} tem técnicos "
+                    f"{sorted(tecnicos_fc)}, mas PK tem {sorted(set(escolhidos_ids))}. "
+                    f"Considere ajustar manualmente."
+                )
     else:
         existente_fc = Plantao.query.filter_by(data=fc_date, tipo="FC").first()
         if existente_fc:
@@ -542,9 +580,7 @@ def listar_plantoes():
     if ids_tecnicos:
         plantoes_carregados = (
             Plantao.query.options(
-                joinedload(Plantao.tecnicos).joinedload(
-                    PlantaoTecnico.tecnico
-                )
+                joinedload(Plantao.tecnicos).joinedload(PlantaoTecnico.tecnico)
             )
             .filter(Plantao.id.in_(ids_tecnicos))
             .all()
@@ -740,15 +776,20 @@ def criar_plantao():
                 )
             if tipo == "PK" and dt.weekday() != 5:
                 return (
-                    jsonify({"error": "Pênalti deve ser alocado em um sábado"}),
+                    jsonify(
+                        {"error": "Pênalti deve ser alocado em um sábado"}
+                    ),
                     400,
                 )
             if tipo == "FC" and dt.weekday() != 0:
                 return (
-                    jsonify({"error": "Folga Compensatória do Pênalti deve ser alocada em uma segunda"}),
+                    jsonify(
+                        {
+                            "error": "Folga Compensatória do Pênalti deve ser alocada em uma segunda"
+                        }
+                    ),
                     400,
                 )
-            
 
         inicio = dt
         fim = dt + timedelta(days=1)
@@ -798,7 +839,9 @@ def criar_plantao():
                         ),
                         409,
                     )
-                if _em_conflito(tecnico_id=tid, inicio=inicio, fim=fim, tipo=tipo):
+                if _em_conflito(
+                    tecnico_id=tid, inicio=inicio, fim=fim, tipo=tipo
+                ):
                     return (
                         jsonify(
                             {
@@ -1168,7 +1211,7 @@ def atualizar_plantao(id):
                     inicio=nova_data,
                     fim=nova_data + timedelta(days=1),
                     plantao_atual_id=plantao.id,
-                    tipo=plantao.tipo
+                    tipo=plantao.tipo,
                 ):
                     return (
                         jsonify(
@@ -1238,7 +1281,7 @@ def atualizar_plantao(id):
                     inicio=inicio_valid,
                     fim=fim_valid,
                     plantao_atual_id=plantao.id,
-                    tipo=plantao.tipo
+                    tipo=plantao.tipo,
                 ):
                     return (
                         jsonify(
@@ -1568,115 +1611,110 @@ def gerar_plantoes():
             tipo = "P2"
 
         existente = Plantao.query.filter_by(data=d, tipo=tipo).first()
-        if existente:
-            continue
+        if not existente:
+            inicio = d
+            fim = d + timedelta(days=1)
 
-        inicio = d
-        fim = d + timedelta(days=1)
-
-        # Reserva: se for P2 e houver um sábado 7 dias antes com P1 não feriado
-        tecnicos_reservados = None
-        if tipo == "P2":
-            sab_anterior = d - timedelta(days=8)
-            if sab_anterior in dupla_p1_por_sabado:
-                tecnicos_reservados = dupla_p1_por_sabado[sab_anterior]
-            else:
-                # Se o sábado anterior foi no mês passado, busca a lembrança direto no banco
-                plantao_anterior = Plantao.query.filter_by(
-                    data=sab_anterior, tipo="P1"
-                ).first()
-                if plantao_anterior:
-                    tecnicos_reservados = plantao_anterior.get_tecnicos_ids()
-
-        # Candidatos elegíveis
-        candidatos = []
-        for t in todos_tecnicos_ativos:
-            if not _disponivel_periodo(
-                tecnico_id=t.id, inicio=inicio, fim=fim
-            ):
-                continue
-            if _em_conflito(t.id, inicio, fim, tipo=tipo):
-                continue
-            candidatos.append(t)
-
-        # Selecionar 2 técnicos (se possível)
-        escolhidos_ids, alertas_local, substituto_sugerido = (
-            _selecionar_tecnicos_plantao(
-                d,
-                tipo,
-                candidatos,
-                tecnicos_por_equipe,
-                tecnicos_reservados=tecnicos_reservados,
-                ultimo_pendente=ultimo_plantao_pendente,
-            )
-        )
-        # print(f"Escolhidos pela função: {escolhidos_ids}")
-        # print(f"Alertas: {alertas_local}")
-        alertas.extend(alertas_local)
-
-        # Criar plantão
-        if escolhidos_ids:
-            plantao = Plantao(
-                data=d,
-                tipo=tipo,
-                equipe_id=None,  # pode ser nulo, pois alocamos técnicos específicos
-                gerado_automaticamente=True,
-            )
-            # print(
-            #     f"Criando plantão {tipo} em {d} com técnicos {escolhidos_ids}"
-            # )
-            primeiro_tecnico = Tecnico.query.get(escolhidos_ids[0])
-            if primeiro_tecnico and primeiro_tecnico.equipe_id:
-                plantao.equipe_id = primeiro_tecnico.equipe_id
-
-            if tipo == "P2" and is_feriado and plantao.equipe_id:
-                equipe = Equipe.query.get(plantao.equipe_id)
-                if equipe and equipe.numero == 2:
-                    eq_sugerida_id = _selecionar_eq_rodizio(d)
-                    if eq_sugerida_id:
-                        eq_sugerida = Equipe.query.get(eq_sugerida_id)
-                        alertas.append(
-                            f"A equipe noturna foi escalada para o plantão do feriado no dia "
-                            f"{_format_date_br(d)}. Sugestão de rodízio: Equipe {eq_sugerida.numero}."
-                        )
-                        _registrar_rodizio(d, eq_sugerida_id)
-                    else:
-                        alertas.append(
-                            f"A equipe noturna foi escalada para o plantão do feriado no dia "
-                            f"{_format_date_br(d)}, mas não há equipe duplada disponível para rodízio. Escolha manualmente."
+            # Reserva: se for P2 e houver um sábado 7 dias antes com P1 não feriado
+            tecnicos_reservados = None
+            if tipo == "P2":
+                sab_anterior = d - timedelta(days=8)
+                if sab_anterior in dupla_p1_por_sabado:
+                    tecnicos_reservados = dupla_p1_por_sabado[sab_anterior]
+                else:
+                    # Se o sábado anterior foi no mês passado, busca a lembrança direto no banco
+                    plantao_anterior = Plantao.query.filter_by(
+                        data=sab_anterior, tipo="P1"
+                    ).first()
+                    if plantao_anterior:
+                        tecnicos_reservados = (
+                            plantao_anterior.get_tecnicos_ids()
                         )
 
-            plantao.set_tecnicos(escolhidos_ids)
-            db.session.add(plantao)
-            plantoes_criados.append(plantao)
+            # Candidatos elegíveis
+            candidatos = []
+            for t in todos_tecnicos_ativos:
+                if not _disponivel_periodo(
+                    tecnico_id=t.id, inicio=inicio, fim=fim
+                ):
+                    continue
+                if _em_conflito(t.id, inicio, fim, tipo=tipo):
+                    continue
+                candidatos.append(t)
 
-            for tid in escolhidos_ids:
-                ultimo_plantao_pendente[tid] = d
+            # Selecionar 2 técnicos (se possível)
+            escolhidos_ids, alertas_local, substituto_sugerido = (
+                _selecionar_tecnicos_plantao(
+                    d,
+                    tipo,
+                    candidatos,
+                    tecnicos_por_equipe,
+                    tecnicos_reservados=tecnicos_reservados,
+                    ultimo_pendente=ultimo_plantao_pendente,
+                )
+            )
+            # print(f"Escolhidos pela função: {escolhidos_ids}")
+            # print(f"Alertas: {alertas_local}")
+            alertas.extend(alertas_local)
 
-            if tipo == "P1":
-                dupla_p1_por_sabado[d] = escolhidos_ids
+            # Criar plantão
+            if escolhidos_ids:
+                plantao = Plantao(
+                    data=d,
+                    tipo=tipo,
+                    equipe_id=None,  # pode ser nulo, pois alocamos técnicos específicos
+                    gerado_automaticamente=True,
+                )
                 # print(
-                #     f"Registrada reserva para P1 em {d}: {escolhidos_ids} -> dupla_p1_por_sabado[{d}] = {dupla_p1_por_sabado[d]}"
+                #     f"Criando plantão {tipo} em {d} com técnicos {escolhidos_ids}"
                 # )
+                primeiro_tecnico = Tecnico.query.get(escolhidos_ids[0])
+                if primeiro_tecnico and primeiro_tecnico.equipe_id:
+                    plantao.equipe_id = primeiro_tecnico.equipe_id
 
-        else:
-            alertas.append(
-                f"Nenhum técnico disponível para {_format_date_br(sab)} {tipo}"
-            )
+                if tipo == "P2" and is_feriado and plantao.equipe_id:
+                    equipe = Equipe.query.get(plantao.equipe_id)
+                    if equipe and equipe.numero == 2:
+                        eq_sugerida_id = _selecionar_eq_rodizio(d)
+                        if eq_sugerida_id:
+                            eq_sugerida = Equipe.query.get(eq_sugerida_id)
+                            alertas.append(
+                                f"A equipe noturna foi escalada para o plantão do feriado no dia "
+                                f"{_format_date_br(d)}. Sugestão de rodízio: Equipe {eq_sugerida.numero}."
+                            )
+                            _registrar_rodizio(d, eq_sugerida_id)
+                        else:
+                            alertas.append(
+                                f"A equipe noturna foi escalada para o plantão do feriado no dia "
+                                f"{_format_date_br(d)}, mas não há equipe duplada disponível para rodízio. Escolha manualmente."
+                            )
 
-    # 6b. PK + FC (segunda passada: depende de P1 já criado)
-    # P1/P2 têm prioridade (item 3.11): PK é escolhido depois, e _em_conflito
-    # já bloqueia técnicos em P1 no mesmo sábado.
-    for d in datas_ordenadas:
-        if d < hoje:
-            continue
-        if d.weekday() == 5 and d.isoformat() not in feriados:
+                plantao.set_tecnicos(escolhidos_ids)
+                db.session.add(plantao)
+                plantoes_criados.append(plantao)
+
+                for tid in escolhidos_ids:
+                    ultimo_plantao_pendente[tid] = d
+
+                if tipo == "P1":
+                    dupla_p1_por_sabado[d] = escolhidos_ids
+                    # print(
+                    #     f"Registrada reserva para P1 em {d}: {escolhidos_ids} -> dupla_p1_por_sabado[{d}] = {dupla_p1_por_sabado[d]}"
+                    # )
+
+            else:
+                alertas.append(
+                    f"Nenhum técnico disponível para {_format_date_br(sab)} {tipo}"
+                )
+
+        if d.weekday() == 5 and not is_feriado:
             _criar_pk_e_fc(
                 d,
                 todos_tecnicos_ativos,
                 alertas,
                 ultimo_plantao_pendente,
                 data_inicio_mes,
+                feriados=feriados
             )
 
     # 7. Plantões de supervisor para cada sábado do mês
@@ -1895,7 +1933,13 @@ def trocar_plantao(id):
                 409,
             )
 
-        if _em_conflito(destino_id, inicio, fim, plantao_atual_id=plantao.id, tipo=plantao.tipo):
+        if _em_conflito(
+            destino_id,
+            inicio,
+            fim,
+            plantao_atual_id=plantao.id,
+            tipo=plantao.tipo,
+        ):
             return (
                 jsonify(
                     {

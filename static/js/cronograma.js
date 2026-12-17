@@ -43,6 +43,28 @@ function mostrarInfoCelula(el) {
   box.style.display = "block";
 }
 
+function normalizarNumeroEquipe(v) {
+  if (v === null || v === undefined || v === "" || v === false) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
+}
+
+function ordenarTecnicosPorEquipe(lista) {
+  return [...lista].sort((a, b) => {
+    const numA = normalizarNumeroEquipe(a.equipe_id);
+    const numB = normalizarNumeroEquipe(b.equipe_id);
+    const hasA = numA != null;
+    const hasB = numB != null;
+    if (hasA !== hasB) return hasA ? -1 : 1;
+    if (hasA) {
+      const diff = Number(numA) - Number(numB);
+      if (diff !== 0) return diff;
+    }
+    return (a.nome || "").localeCompare(b.nome || "", "pt-BR");
+  });
+}
+
 async function renderCronograma() {
   const mesInput = document.getElementById("cronoMes").value;
   if (!mesInput) return;
@@ -81,7 +103,8 @@ async function renderCronograma() {
   html += `</tr></thead><tbody>`;
 
   // Técnicos
-  tecnicos.forEach((t) => {
+  ordenarTecnicosPorEquipe(tecnicos).forEach((t) => {
+    // tecnicos.forEach((t) => {
     const eq = equipes.find((e) => e.id === t.equipe_id);
     html += `<tr><td>${t.nome}<br><small>${eq ? `Equipe ${eq.numero}` : ""}</small></td>`;
     for (let d = 1; d <= diasNoMes; d++) {

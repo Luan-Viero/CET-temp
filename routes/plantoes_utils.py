@@ -109,7 +109,7 @@ def _em_conflito(tecnico_id, inicio, fim, plantao_atual_id=None, tipo=None):
         if ex_s < nw_e and nw_s < ex_e:
             return True
         if ex_e <= nw_s:
-            if (nw_s - ex_s).total_seconds() / 3600 < MIN_REST_HOURS:
+            if (nw_s - ex_e).total_seconds() / 3600 < MIN_REST_HOURS:
                 return True
         elif nw_e <= ex_s:
             if (ex_s - nw_e).total_seconds() / 3600 < MIN_REST_HOURS:
